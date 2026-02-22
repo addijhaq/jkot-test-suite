@@ -1,0 +1,58 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jkot
+      POSTGRES_USER: jkot
+      POSTGRES_PASSWORD: jkot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: jkot
+      MINIO_ROOT_PASSWORD: jkotminio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  jkot-storage:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.storage
+    environment:
+      JKOT_DB_URL: jdbc:postgresql://postgres:5432/jkot
+      JKOT_DB_USER: jkot
+      JKOT_DB_PASSWORD: jkot
+      JKOT_S3_ENDPOINT: http://minio:9000
+      JKOT_S3_ACCESS_KEY: jkot
+      JKOT_S3_SECRET_KEY: jkotminio
+      JKOT_S3_BUCKET: jkot-sessions
+    ports:
+      - "8081:8081"
+    depends_on:
+      - postgres
+      - minio
+
+  jkot-dashboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dashboard
+    environment:
+      JKOT_STORAGE_URL: http://jkot-storage:8081
+    ports:
+      - "9090:9090"
+    depends_on:
+      - jkot-storage
+
+volumes:
+  pgdata:
+  miniodata:
